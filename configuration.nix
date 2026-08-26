@@ -72,9 +72,7 @@
     };
   };
 
-  ####################
-  ## Fan control
-  ####################
+
 
   ####################
   ## Desktop environment
@@ -83,6 +81,9 @@
   services.displayManager.gdm.enable = true;
   services.desktopManager.gnome.enable = true;
 
+# 2. Ensure keyring daemon is enabled (if not using full GNOME desktop)
+  services.gnome.gnome-keyring.enable = true;
+  
   # Keyboard layout
   services.xserver.xkb = {
     layout = "us";
@@ -128,10 +129,18 @@
     google-chrome
     vscode
     lm_sensors  # `sensors` command to read fan/temp data
-    nbfc-linux  # fan control via embedded controller
     pciutils    # `lspci` command to inspect PCI devices (GPU bus IDs, etc.)
     gnomeExtensions.dash-to-dock
+    lazygit
+    sublime-merge
+    dotnet-sdk
+    git-credential-manager
+    libsecret
   ];
+##dotnet
+environment.sessionVariables = {
+  DOTNET_ROOT = "${pkgs.dotnet-sdk}";
+};
 
   ####################
   ## Programs
@@ -144,6 +153,35 @@
   # Allow unfree packages if you need drivers/codecs from non-free sources.
   nixpkgs.config.allowUnfree = true;
 
+#fan
+programs.coolercontrol.enable = true;
+
+
+#git config 
+programs.git = {
+  enable = true;
+  config = {
+    user = {
+      name = "mitsuha";
+      email = "trinhxuanquy2k3@gmail.com";
+    };
+    credential = {
+        helper = "${pkgs.git-credential-manager}/bin/git-credential-manager";
+        credentialStore = "secretservice";
+      };
+  };
+};
+##VietnamKeybroad
+i18n.inputMethod = {
+    enable = true;
+    type = "fcitx5";
+    fcitx5.waylandFrontend = true;
+    fcitx5.addons = with pkgs; [
+      fcitx5-unikey
+      fcitx5-gtk
+      fcitx5-configtool
+    ];
+  };
   ####################
   ## Misc
   ####################
