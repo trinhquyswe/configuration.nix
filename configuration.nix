@@ -14,7 +14,6 @@
   ## Bootloader
   ####################
   boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
 
   # Limit how many old generations show up in the boot menu / are kept.
   # Prevents the "why do I have 10 NixOS entries" problem.
@@ -93,14 +92,15 @@
   };
 
   ####################
-  ## Input method (Vietnamese via IBus/Unikey)
+  ## Input method (Vietnamese via IBus/Bamboo)
   ####################
-  # After rebuild, add "Vietnamese (Unikey)" in
+  # After rebuild, add "Vietnamese (Bamboo)" in
   # Settings > Keyboard > Input Sources. Toggle with Super+Space.
+  # Bamboo's own tray menu lets you switch between Telex/VNI/VIQR modes.
   i18n.inputMethod = {
     enable = true;
     type = "ibus";
-    ibus.engines = with pkgs.ibus-engines; [ ibus-unikey ];
+    ibus.engines = with pkgs.ibus-engines; [ bamboo ];
   };
 
   ####################
@@ -139,7 +139,10 @@
   ####################
   # Provides the `warp-cli`/`warp-svc` daemon; connect via `warp-cli register`
   # then `warp-cli connect` after rebuild.
-  services.cloudflare-warp.enable = true;
+  services.cloudflare-warp = {
+    enable = true;
+    openFirewall = true; # opens the UDP port WARP needs (2408 by default)
+  };
 
   ####################
   ## Users
@@ -183,6 +186,8 @@
     libsecret
     gnome-boxes  # simple libvirt/QEMU VM frontend (uses libvirtd config above)
     cloudflare-warp
+    gnomeExtensions.cloudflare-warp-toggle
+    gnome-shell-extension-manager
   ];
 
   environment.sessionVariables = {
