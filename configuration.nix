@@ -187,7 +187,7 @@
     gnome-boxes  # simple libvirt/QEMU VM frontend (uses libvirtd config above)
     cloudflare-warp
     gnomeExtensions.cloudflare-warp-toggle
-    gnome-shell-extension-manager
+    gnome-extension-manager
   ];
 
   environment.sessionVariables = {
