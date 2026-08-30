@@ -18,13 +18,13 @@
 
   # Limit how many old generations show up in the boot menu / are kept.
   # Prevents the "why do I have 10 NixOS entries" problem.
-  boot.loader.systemd-boot.configurationLimit = 5;
+  boot.loader.systemd-boot.configurationLimit = 1;
 
-  # Automatically garbage-collect old generations older than 14 days.
+  # Automatically garbage-collect, keeping only the 1 most recent generation.
   nix.gc = {
     automatic = true;
     dates = "weekly";
-    options = "--delete-older-than 14d";
+    options = "--delete-generations +1";
   };
 
   # Optimize the nix store automatically.
@@ -45,7 +45,8 @@
   ####################
   ## CPU
   ####################
-  # Aspire 7 A715-43G uses AMD Ryzen 5000U series
+  # This Aspire 7 A715-43G unit has an AMD Ryzen 5 5625U (hexa-core,
+  # "Barcelo" refresh, Zen 3 cores + Vega 7 iGPU).
   hardware.cpu.amd.updateMicrocode = true;
 
   ####################
@@ -65,14 +66,12 @@
     nvidiaSettings = true;
 
     prime = {
-     offload.enable = true;
-     offload.enableOffloadCmd = true; # lets you run `nvidia-offload <program>`
-     amdgpuBusId = "PCI:5:0:0";  # AMD Barcelo iGPU
-     nvidiaBusId = "PCI:1:0:0";  # NVIDIA RTX 3050 Mobile
+      offload.enable = true;
+      offload.enableOffloadCmd = true; # lets you run `nvidia-offload <program>`
+      amdgpuBusId = "PCI:5:0:0";       # AMD Barcelo iGPU
+      nvidiaBusId = "PCI:1:0:0";       # NVIDIA RTX 3050 Mobile
     };
   };
-
-
 
   ####################
   ## Desktop environment
@@ -81,13 +80,27 @@
   services.displayManager.gdm.enable = true;
   services.desktopManager.gnome.enable = true;
 
-# 2. Ensure keyring daemon is enabled (if not using full GNOME desktop)
+  # Ensure keyring daemon is enabled (needed even with full GNOME desktop
+  # for things like git-credential-manager's secretservice backend below).
   services.gnome.gnome-keyring.enable = true;
-  
-  # Keyboard layout
+
+  ####################
+  ## Keyboard
+  ####################
   services.xserver.xkb = {
     layout = "us";
     variant = "";
+  };
+
+  ####################
+  ## Input method (Vietnamese via IBus/Unikey)
+  ####################
+  # After rebuild, add "Vietnamese (Unikey)" in
+  # Settings > Keyboard > Input Sources. Toggle with Super+Space.
+  i18n.inputMethod = {
+    enable = true;
+    type = "ibus";
+    ibus.engines = with pkgs.ibus-engines; [ ibus-unikey ];
   };
 
   ####################
@@ -103,19 +116,51 @@
   };
 
   ####################
+  ## Virtualization (KVM/QEMU + libvirt)
+  ####################
+  # Kernel-level virtualization support (KVM), managed via libvirt.
+  virtualisation.libvirtd = {
+    enable = true;
+    qemu = {
+      package = pkgs.qemu_kvm;
+      runAsRoot = true;
+      swtpm.enable = true;       # virtual TPM support (needed for some Windows 11 guests)
+      # Note: OVMF/UEFI firmware images now ship with QEMU by default —
+      # the old `qemu.ovmf` submodule was removed, no config needed here.
+    };
+  };
+
+  # Polkit + client tooling that talks to libvirtd.
+  programs.virt-manager.enable = true;               # full-featured VM manager GUI
+  virtualisation.spiceUSBRedirection.enable = true;   # USB passthrough into VMs
+
+  ####################
+  ## Cloudflare WARP (1.1.1.1)
+  ####################
+  # Provides the `warp-cli`/`warp-svc` daemon; connect via `warp-cli register`
+  # then `warp-cli connect` after rebuild.
+  services.cloudflare-warp.enable = true;
+
+  ####################
   ## Users
   ####################
   users.users.quy = {
     isNormalUser = true;
     description = "quy";
-    extraGroups = [ "networkmanager" "wheel" ];
+    # "libvirtd" lets this user create/manage VMs without sudo each time.
+    extraGroups = [ "networkmanager" "wheel" "libvirtd" ];
     # No password declared for this build.
     # Set one later with: sudo passwd quy
-   hashedPassword = "$6$SSyyyAme.ylVhLT3$nU.HCh8B1JNQwXk/1EYbkrjcSUrvOcb7i/jJnhlCyP/2siFa7vAGUjdU84AzzBqoyLGKlPEebsuBZuwNWC9i0.";
+    hashedPassword = "$6$SSyyyAme.ylVhLT3$nU.HCh8B1JNQwXk/1EYbkrjcSUrvOcb7i/jJnhlCyP/2siFa7vAGUjdU84AzzBqoyLGKlPEebsuBZuwNWC9i0.";
     packages = with pkgs; [
       firefox
     ];
   };
+
+  ####################
+  ## Services (fingerprint)
+  ####################
+  services.fprintd.enable = true;
 
   ####################
   ## System packages
@@ -128,19 +173,21 @@
     htop
     google-chrome
     vscode
-    lm_sensors  # `sensors` command to read fan/temp data
-    pciutils    # `lspci` command to inspect PCI devices (GPU bus IDs, etc.)
+    lm_sensors   # `sensors` command to read fan/temp data
+    pciutils     # `lspci` command to inspect PCI devices (GPU bus IDs, etc.)
     gnomeExtensions.dash-to-dock
     lazygit
     sublime-merge
     dotnet-sdk
     git-credential-manager
     libsecret
+    gnome-boxes  # simple libvirt/QEMU VM frontend (uses libvirtd config above)
+    cloudflare-warp
   ];
-##dotnet
-environment.sessionVariables = {
-  DOTNET_ROOT = "${pkgs.dotnet-sdk}";
-};
+
+  environment.sessionVariables = {
+    DOTNET_ROOT = "${pkgs.dotnet-sdk}";
+  };
 
   ####################
   ## Programs
@@ -153,35 +200,24 @@ environment.sessionVariables = {
   # Allow unfree packages if you need drivers/codecs from non-free sources.
   nixpkgs.config.allowUnfree = true;
 
-#fan
-programs.coolercontrol.enable = true;
+  # Fan control GUI
+  programs.coolercontrol.enable = true;
 
-
-#git config 
-programs.git = {
-  enable = true;
-  config = {
-    user = {
-      name = "mitsuha";
-      email = "trinhxuanquy2k3@gmail.com";
-    };
-    credential = {
+  # Git config
+  programs.git = {
+    enable = true;
+    config = {
+      user = {
+        name = "mitsuha";
+        email = "trinhxuanquy2k3@gmail.com";
+      };
+      credential = {
         helper = "${pkgs.git-credential-manager}/bin/git-credential-manager";
         credentialStore = "secretservice";
       };
+    };
   };
-};
-##VietnamKeybroad
-i18n.inputMethod = {
-    enable = true;
-    type = "fcitx5";
-    fcitx5.waylandFrontend = true;
-    fcitx5.addons = with pkgs; [
-      fcitx5-unikey
-      fcitx5-gtk
-      fcitx5-configtool
-    ];
-  };
+
   ####################
   ## Misc
   ####################
@@ -192,5 +228,4 @@ i18n.inputMethod = {
   # documentation for this option (e.g. man configuration.nix or on
   # https://nixos.org/nixos/options.html).
   system.stateVersion = "25.05"; # CHANGE ME: keep this at your original install version
-
 }
