@@ -16,14 +16,19 @@
   boot.loader.systemd-boot.enable = true;
 
   # Limit how many old generations show up in the boot menu / are kept.
-  # Prevents the "why do I have 10 NixOS entries" problem.
-  boot.loader.systemd-boot.configurationLimit = 1;
+  # Keeps the last 2 generations so you have a fallback if a rebuild breaks something.
+  boot.loader.systemd-boot.configurationLimit = 2;
 
-  # Automatically garbage-collect, keeping only the 1 most recent generation.
+  # Skip the boot menu/countdown entirely, boot straight into the default entry.
+  boot.loader.timeout = 0;
+
+  # Automatically garbage-collect, keeping only the 2 most recent generations
+  # (matches configurationLimit above, so GC doesn't delete a generation
+  # that's still listed in the boot menu).
   nix.gc = {
     automatic = true;
     dates = "weekly";
-    options = "--delete-generations +1";
+    options = "--delete-generations +2";
   };
 
   # Optimize the nix store automatically.
@@ -92,15 +97,15 @@
   };
 
   ####################
-  ## Input method (Vietnamese via IBus/Bamboo)
+  ## Input method (Vietnamese via fcitx5/Unikey)
   ####################
-  # After rebuild, add "Vietnamese (Bamboo)" in
-  # Settings > Keyboard > Input Sources. Toggle with Super+Space.
-  # Bamboo's own tray menu lets you switch between Telex/VNI/VIQR modes.
+  # After rebuild, add "Unikey" in Settings > Keyboard > Input Sources
+  # (or via the fcitx5 tray icon config UI). Toggle with Super+Space.
+  # fcitx5-unikey supports Telex/VNI/VIQR, switchable from its own config panel.
   i18n.inputMethod = {
     enable = true;
-    type = "ibus";
-    ibus.engines = with pkgs.ibus-engines; [ bamboo ];
+    type = "fcitx5";
+    fcitx5.addons = [ pkgs.kdePackages.fcitx5-unikey ];
   };
 
   ####################
@@ -155,9 +160,6 @@
     # No password declared for this build.
     # Set one later with: sudo passwd quy
     hashedPassword = "$6$SSyyyAme.ylVhLT3$nU.HCh8B1JNQwXk/1EYbkrjcSUrvOcb7i/jJnhlCyP/2siFa7vAGUjdU84AzzBqoyLGKlPEebsuBZuwNWC9i0.";
-    packages = with pkgs; [
-      firefox
-    ];
   };
 
   ####################
@@ -169,7 +171,8 @@
   ## System packages
   ####################
   environment.systemPackages = with pkgs; [
-    vim
+    neovim
+    kitty
     wget
     git
     curl
@@ -178,9 +181,13 @@
     vscode
     lm_sensors   # `sensors` command to read fan/temp data
     pciutils     # `lspci` command to inspect PCI devices (GPU bus IDs, etc.)
-    gnomeExtensions.dash-to-dock
+    gnomeExtensions.dash2dock-lite
+    gnomeExtensions.hide-top-bar
+    gnomeExtensions.kimpanel
+    gnomeExtensions.appindicator
+    gnomeExtensions.blur-my-shell
+    gnomeExtensions.clipboard-indicator
     lazygit
-    sublime-merge
     dotnet-sdk
     git-credential-manager
     libsecret
@@ -188,25 +195,28 @@
     cloudflare-warp
     gnomeExtensions.cloudflare-warp-toggle
     gnome-extension-manager
+    stremio-linux-shell  # Stremio media center (Tauri-based, avoids broken qtwebengine dep)
+    unityhub
   ];
 
   environment.sessionVariables = {
     DOTNET_ROOT = "${pkgs.dotnet-sdk}";
+    GTK_IM_MODULE = "fcitx";
+    QT_IM_MODULE = "fcitx";
+    XMODIFIERS = "@im=fcitx";
+    SDL_IM_MODULE = "fcitx";
+    GLFW_IM_MODULE = "ibus"; # some GLFW apps only recognize this value; harmless with fcitx active
   };
 
   ####################
   ## Programs
   ####################
-  programs.firefox.enable = true;
 
   # Enable the OpenSSH daemon.
   services.openssh.enable = true;
 
   # Allow unfree packages if you need drivers/codecs from non-free sources.
   nixpkgs.config.allowUnfree = true;
-
-  # Fan control GUI
-  programs.coolercontrol.enable = true;
 
   # Git config
   programs.git = {
@@ -222,6 +232,18 @@
       };
     };
   };
+  # Remap
+  services.keyd = {
+  enable = true;
+  keyboards.default = {
+    ids = [ "*" ];
+    settings = {
+      main = {
+        kp1 = "s";
+      };
+    };
+  };
+};
 
   ####################
   ## Misc
