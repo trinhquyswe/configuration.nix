@@ -181,12 +181,12 @@
     vscode
     lm_sensors   # `sensors` command to read fan/temp data
     pciutils     # `lspci` command to inspect PCI devices (GPU bus IDs, etc.)
-    gnomeExtensions.dash2dock-lite
     gnomeExtensions.hide-top-bar
     gnomeExtensions.kimpanel
     gnomeExtensions.appindicator
     gnomeExtensions.blur-my-shell
     gnomeExtensions.clipboard-indicator
+    gnomeExtensions.vitals
     lazygit
     dotnet-sdk
     git-credential-manager
